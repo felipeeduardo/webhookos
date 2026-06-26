@@ -1,0 +1,18 @@
+# Java / Maven (Back-end)
+apps/api/target/
+apps/api/.mvn/
+apps/api/.flattened-pom.xml
+apps/api/*.jar
+
+# Node / Frontend (Próximos passos)
+apps/web/node_modules/
+apps/web/.next/
+apps/web/dist/
+apps/web/.env.local
+
+# IDEs e Sistema Operacional
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log

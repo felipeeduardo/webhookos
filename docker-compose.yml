@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # 🗄️ Banco de Dados PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: webhookos-postgres
+    environment:
+      POSTGRES_DB: webhookos
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - webhookos-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d webhookos"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 🐇 Broker de Mensageria (RabbitMQ)
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: webhookos-rabbitmq
+    ports:
+      - "5672:5672"   # Porta de comunicação da fila (AMQP)
+      - "15672:15672" # Porta do Painel Web (Management UI)
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    networks:
+      - webhookos-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ☕ API Engine (Java 21 / Spring Boot)
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: webhookos-api
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/webhookos
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres_password
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=guest
+      - SPRING_RABBITMQ_PASSWORD=guest
+      - WEBHOOKOS_FEATURES_MOCK-MODE=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - webhookos-network
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: webhookos-web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8080
+    depends_on:
+      - api
+
+
+# 💾 Volumes persistentes
+volumes:
+  postgres_data:
+
+# 🌐 Rede interna isolada
+networks:
+  webhookos-network:
+    driver: bridge
